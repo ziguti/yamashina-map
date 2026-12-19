@@ -635,6 +635,11 @@ body.mdp-resizing #map-detail-panel { transition: none !important; }
 /* ===== 関連データ（古い順リスト） ===== */
 .rel-sub { font-family: var(--font-sans); font-size: 0.7rem; letter-spacing: 0.1em; color: #8a7a6a; font-weight: normal; }
 .rel-list { display: flex; flex-direction: column; gap: 8px; }
+.contain-tags:empty { display: none; }
+.contain-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.contain-tag { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(168,135,76,0.55); background: rgba(168,135,76,0.12); color: #4a3b28; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+.contain-tag i { font-size: 0.8rem; color: var(--accent-gold, #a8874c); }
+.contain-tag:hover { background: rgba(168,135,76,0.22); }
 .rel-item { display: flex; gap: 10px; align-items: stretch; cursor: pointer; background: var(--white); border: 1px solid var(--paper-line); transition: var(--transition); min-height: 56px; }
 .rel-item:hover { border-color: var(--accent-gold); box-shadow: var(--shadow); }
 .rel-item img { width: 84px; height: 64px; object-fit: cover; flex: none; background: #eee; display: block; }
@@ -10277,6 +10282,55 @@ function relFill(containerId, itemsProvider) {
     });
 }
 
+/* ピン（座標を持つデータ）が、別のデータのポリゴン（地番キー）に包括されているか調べる。
+   包括しているポリゴンデータの一覧を返す（古写真は扇の判定なので対象外） */
+async function relContainingPolygons(record, type) {
+    if (type === 'photo') return [];
+    const book = (type === 'book') ? record.book : null;
+    const en = relEntryFor(type, record, book);
+    if (!en || !en.pts.length) return [];
+    await relWaitStore();
+    const st = chibanStore;
+    if (!st) return [];
+    const pt = en.pts[0];                      /* [緯度, 経度] */
+    const pb = [pt[1], pt[0], pt[1], pt[0]];   /* 点の範囲（経度・緯度の順） */
+    const hits = [], pending = [];
+    relDataEntries().forEach(o => {
+        if (o.type === type && String(o.id) === String(record.id)) return;
+        if (!o.units.length) return;
+        const near = o.units.filter(u => relBBoxOverlap(relUnitBBox(u), pb));
+        if (near.length) pending.push({ o, near });
+    });
+    await relEnsureUnits(pending.reduce((a, x) => a.concat(x.near), []));
+    const pp = turf.point([pt[1], pt[0]]);
+    pending.forEach(({ o, near }) => {
+        const inside = near.some(u => {
+            const f = st.featureOf(u);
+            try { return f && turf.booleanPointInPolygon(pp, f); } catch (e) { return false; }
+        });
+        if (inside) hits.push(o);
+    });
+    return hits;
+}
+
+/* 「名称＋内」のタグを、モーダル上部に埋める（クリックでそのポリゴンデータを開く） */
+function containTagsFill(record, type) {
+    const el = document.getElementById('modal-contain-tags');
+    if (!el) return;
+    const token = String(++_relSeq);
+    el.dataset.relToken = token;
+    relContainingPolygons(record, type).then(list => {
+        const el2 = document.getElementById('modal-contain-tags');
+        if (!el2 || el2.dataset.relToken !== token) return;
+        const seen = new Set();
+        el2.innerHTML = list.filter(o => {
+            const k = o.type + ':' + o.id;
+            if (seen.has(k)) return false;
+            seen.add(k); return true;
+        }).map(o => `<span class="contain-tag" data-type="${escapeHtml(o.type)}" data-id="${escapeHtml(o.id)}" onclick="onRelatedCardClick(this)"><i class="fa-solid fa-draw-polygon"></i>${escapeHtml(o.title)}内</span>`).join('');
+    }).catch(err => console.warn('包括ポリゴンの取得に失敗:', err));
+}
+
 /* 1件のデータ（古写真以外）に関連するもの：①扇に入る古写真 ②同じ地番キーを持つ他のデータ */
 function relatedForRecord(record, type) {
     ensureChibanMap();
@@ -10297,15 +10351,43 @@ function relatedItemsFor(record, type) {
 }
 
 /* DB詳細モーダル用（各モーダルは relatedAssetsBlockHTML() を置き、描画後に renderRelatedAssets を呼ぶ） */
-function renderRelatedAssets(record, type) {
+async function renderRelatedAssets(record, type) {
+    const key = type + ':' + String(record.id);
+    window._curRelKey = key;
+    await ensureFamilyTreeReady(type);
+    if (window._curRelKey !== key) return;   /* 途中で別のデータに切り替わったら描かない */
+    containTagsFill(record, type);
     miniMapFamilyBlock(record, type);
     relFill('modal-related-assets-body', () => Promise.resolve(relatedItemsFor(record, type)).then(items => {
         miniMapShowExtras(record, type, items || []);
         return items;
     }).catch(() => { miniMapShowExtras(record, type, []); return []; }));
 }
+
+/* 「さらに詳しく」の親子階層は、地番ポリゴンの形が読み込まれた後で作る必要がある。
+   形が未読み込みの状態で階層を作ると、家族が見つからず「さらに詳しく」が出ない。
+   そこで、このデータ種別の小字ポリゴンを先に読み込み、階層を作り直す。 */
+const _familyGeomReady = {};
+async function ensureFamilyTreeReady(type) {
+    if (!MINI_FAMILY_TYPES.includes(type)) return;
+    const st = await relWaitStore();
+    if (!st || _familyGeomReady[type] === st) return;
+    const arr = type === 'td' ? models : type === 'oldroad' ? oldRoadData : type === 'building' ? buildingData : natureData;
+    const keys = new Set();
+    arr.forEach(r => parseChibanKeyList(r.chibanKey).forEach(k => keys.add(k)));
+    const km = st.keyMap();
+    const kis = new Set();
+    keys.forEach(k => { const u = km.get(k); if (u !== undefined) kis.add(st.banchi[u][0]); });
+    /* 「大字・小字」単位で指定されているキーの小字も読み込む */
+    st.koaza.forEach((kz, ki) => { if (keys.has(kz.o) || keys.has(kz.k) || keys.has(kz.o + kz.k)) kis.add(ki); });
+    await chibanRunLimited(Array.from(kis), 6, async ki => { try { await st.loadKoaza(ki); } catch (e) {} });
+    if (st !== chibanStore) return;
+    _familyGeomReady[type] = st;
+    window._spotHierarchyTrees[type] = null;   /* 形が揃ったので、階層を作り直させる */
+    if (spotSettingsModeActive) rerenderTreeOf(type);
+}
 function relatedAssetsBlockHTML() {
-    return relatedBlockHtml('modal-related-assets-body');
+    return '<div id="modal-contain-tags" class="contain-tags"></div>' + relatedBlockHtml('modal-related-assets-body');
 }
 
 /* =====================================================================
@@ -10762,12 +10844,12 @@ function openDataDetailPanel(row, type, isOrigin) {
         const images = isIiifUrl(bookUrl) ? [bookUrl] : [];
         mediaHtml = images.length > 0
             ? `<div class="mdp-media">${buildImageGalleryHTML(images, row.book ? row.book.title : row.title)}</div>`
-            : `<div class="mdp-media" style="display:flex;align-items:center;justify-content:center;color:#888;"><i class="fa-solid fa-book" style="font-size:2.5rem;"></i></div>`;
+            : '';   /* 画像・閲覧データが無い時は枠を出さない */
     } else {
         const images = (row.images && row.images.length) ? row.images : (row.thumbnail ? [row.thumbnail] : []);
         mediaHtml = images.length > 0
             ? `<div class="mdp-media">${buildImageGalleryHTML(images, row.name)}</div>`
-            : `<div class="mdp-media" style="display:flex;align-items:center;justify-content:center;color:#888;"><i class="fa-solid fa-image" style="font-size:2.5rem;"></i></div>`;
+            : '';   /* 画像が無い時は枠を出さない */
     }
 
     let metaRows = '', badgeColor = TYPE_COLORS[type] || '#999', badgeLabel = TYPE_LABELS[type] || type;
