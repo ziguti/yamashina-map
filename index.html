@@ -240,6 +240,8 @@ body.panels-split #chiban-panel-wrapper { top: calc(var(--header-height) + var(-
 .map-ui-slot .leaflet-control-layers-toggle::before {
     content: "\f5fd"; font-family: "Font Awesome 6 Free"; font-weight: 900; color: var(--accent-gold); font-size: 0.95rem;
 }
+/* 特殊地図レイヤのボタン：アイコン（コンパス）だけを表示 */
+#map-ui-slot-special .leaflet-control-layers-toggle::before { content: "\f14e"; }
 .map-ui-slot .doc-tile-toggle { width: 36px; height: 36px; line-height: 36px; background: transparent; color: var(--accent-gold); border-radius: 50%; }
 .map-ui-slot .doc-tile-toggle:hover { color: #fffdf7; }
 .map-ui-slot > .leaflet-control-layers-expanded, .map-ui-slot > .doc-tile-control.open {
@@ -525,6 +527,15 @@ body.mdp-resizing #map-detail-panel { transition: none !important; }
     display: none; position: fixed; inset: 0; background: rgba(14,9,5,0.92); backdrop-filter: blur(6px); z-index: 10000;
     align-items: center; justify-content: center; padding: 24px;
 }
+/* 画像・閲覧データのリンクがない資料は、画像の枠を出さず情報欄を広げる */
+#modal-body:has(.modal-image-section .gallery-empty) > .modal-image-section,
+.doc-modal-layout:has(.doc-pdf-section .gallery-empty) > .doc-pdf-section { display: none; }
+#modal-body:has(.modal-image-section .gallery-empty) > .info-section-wrapper,
+.doc-modal-layout:has(.doc-pdf-section .gallery-empty) > .info-section-wrapper {
+    width: 100% !important; min-width: 0 !important; max-width: 920px; margin: 0 auto;
+}
+#modal-body:has(.modal-image-section .gallery-empty) .modal-pane-toggle,
+.doc-modal-layout:has(.doc-pdf-section .gallery-empty) .modal-pane-toggle { display: none; }
 .modal-content {
     background: #fbf7ec; width: 96%; max-width: 1400px; height: 88vh; overflow: hidden;
     display: flex; flex-direction: column; position: relative;
@@ -1201,8 +1212,8 @@ label.doc-tile-leaf span { flex: 1; overflow: hidden; text-overflow: ellipsis; w
     .db-search-panel::before { left: 20px; right: 20px; }
     .photo-grid { columns: 2; column-gap: 14px; }
     .photo-grid > .photo-card { margin-bottom: 14px; }
-    #detail-modal { align-items: flex-start; padding: 10px; }
-    .modal-content { height: 95vh; max-height: none; }
+    #detail-modal { align-items: flex-start; padding: 0; }
+    .modal-content { width: 100%; max-width: none; height: 95vh; max-height: none; }
     #modal-body { flex-direction: column; overflow-y: auto; }
     .modal-image-section { flex: none; height: 40vh; }
     .modal-image-section img { max-height: 40vh; }
@@ -1217,7 +1228,7 @@ label.doc-tile-leaf span { flex: 1; overflow: hidden; text-overflow: ellipsis; w
     .doc-modal-layout { flex-direction: column; height: auto; min-height: 100%; flex: none; }
     /* 以前は flex:1 のまま高さ40vhを指定していたため、下の情報欄が長いと縮められ、
        中身が絶対配置のIIIFビュアーは高さ0になっていた。縮まない固定の高さにする */
-    .doc-pdf-section { flex: 0 0 auto; height: 40vh; height: 40dvh; min-height: 280px; }
+    .doc-pdf-section { flex: 0 0 auto; height: 50vh; height: 50dvh; min-height: 300px; }
     .doc-pdf-section .pdf-viewer-scroll { min-height: 0; }
     .doc-modal-layout > .info-section-wrapper { flex: none; }
     .doc-image-grid { grid-template-columns: repeat(2, 1fr); }
@@ -1332,7 +1343,7 @@ body.input-dimmed .dim-fx:not(.dim-exempt) { filter: blur(9px) saturate(0.75); }
 .kokumei-box-3to1 { background: linear-gradient(160deg, #2b211a, #1f1712) !important; color: #efe6d4 !important; min-height: 170px; padding: 16px 10px !important; font-family: var(--font-serif); }
 
 /* ---- 四方刻銘：横一列。長方形の高さは固定。文字が長いときは文字を小さくし、改行の数だけ横に広がる（幅・文字の大きさはJSで指定） ---- */
-.kokumei-table, .kokumei-table[style] { display: flex !important; flex-wrap: nowrap !important; justify-content: center !important; align-items: flex-start !important; gap: 8px !important; height: auto !important; overflow-x: auto !important; overflow-y: visible !important; background: transparent !important; border: none !important; margin-top: 14px; padding-bottom: 2px; }
+.kokumei-table, .kokumei-table[style] { display: flex !important; flex-wrap: nowrap !important; justify-content: flex-start !important; justify-content: safe center !important; align-items: flex-start !important; gap: 8px !important; height: auto !important; overflow-x: auto !important; overflow-y: visible !important; background: transparent !important; border: none !important; margin-top: 14px; padding-bottom: 2px; }
 .kokumei-cell-wrapper, .kokumei-cell-wrapper:hover { display: flex !important; flex-direction: column !important; flex: 0 0 auto !important; height: auto !important; background: #d4d4d4 !important; border: none !important; box-shadow: none !important; transform: none !important; transition: none !important; }
 .kokumei-label, .kokumei-label:hover { flex: 0 0 auto !important; text-align: center !important; font-family: var(--font-sans) !important; font-size: 0.78rem !important; font-weight: 600 !important; letter-spacing: 0.1em !important; color: #444 !important; background: #c6c6c6 !important; padding: 6px 0 !important; border-bottom: 1px solid #b5b5b5 !important; }
 .kokumei-box-3to1, .kokumei-box-3to1:hover { box-sizing: border-box !important; display: flex !important; align-items: center !important; justify-content: center !important; writing-mode: vertical-rl !important; text-orientation: upright !important; white-space: pre-wrap !important; text-align: center !important; width: 100% !important; height: 260px !important; min-height: 0 !important; padding: 12px 8px !important; font-family: var(--font-serif) !important; line-height: 1.5 !important; letter-spacing: 0.08em !important; color: #2b2b2b !important; background: transparent !important; overflow: hidden !important; }
@@ -1472,6 +1483,7 @@ body.input-dimmed .dim-fx:not(.dim-exempt) { filter: blur(9px) saturate(0.75); }
             <i class="fa-solid fa-clock-rotate-left"></i><span>変遷</span><span class="help-q" data-help="土地利用の変遷（中世〜1945年）" onclick="event.stopPropagation();event.preventDefault();toggleHelpPop(this)">？</span>
         </button>
         <button class="sub-nav-btn" id="m-btn-measure" onclick="toggleMeasureMode()"><i class="fa-solid fa-ruler-combined"></i><span>距離・面積</span><span class="help-q" data-help="地図上に点を打ち、距離・面積をはかります。" onclick="event.stopPropagation();event.preventDefault();toggleHelpPop(this)">？</span></button>
+        <div class="map-ui-slot" id="map-ui-slot-special"></div>
         <div class="map-ui-slot" id="map-ui-slot-tile"></div>
         <div class="map-ui-slot" id="map-ui-slot-doc"></div>
     </div>
@@ -2040,11 +2052,6 @@ body.input-dimmed .dim-fx:not(.dim-exempt) { filter: blur(9px) saturate(0.75); }
     <img id="full-screen-img" draggable="false" onclick="event.stopPropagation()" ondragstart="return false">
     <div id="fs-iiif-osd" onclick="event.stopPropagation()"></div>
     <div id="fs-iiif-tools" class="iiif-tools" style="display:none;" onclick="event.stopPropagation()">
-        <button type="button" title="拡大" onclick="fsIiifZoom(1.6)"><i class="fa-solid fa-plus"></i></button>
-        <button type="button" title="縮小" onclick="fsIiifZoom(1/1.6)"><i class="fa-solid fa-minus"></i></button>
-        <button type="button" title="全体を表示" onclick="fsIiifHome()"><i class="fa-solid fa-expand"></i></button>
-        <button type="button" title="左に90°回転" onclick="fsIiifRotate(-90)"><i class="fa-solid fa-rotate-left"></i></button>
-        <button type="button" title="右に90°回転" onclick="fsIiifRotate(90)"><i class="fa-solid fa-rotate-right"></i></button>
     </div>
     <button class="carousel-nav-btn next" id="fs-next-btn" style="display:none;" onclick="event.stopPropagation(); fsChangeImage(1)"><i class="fa-solid fa-chevron-right"></i></button>
 </div>
@@ -4226,6 +4233,7 @@ function initMap() {
        図面タイルレイヤを表示した際、古地図データの読み込みが遅い/まだでも、
        レイヤ選択ボタンをすぐ登録できる（buildEraLayers側は、この既存のコントロールに古地図レイヤを追加するだけになる）。 */
     window._eraLayerControl = L.control.layers(null, {}, { collapsed: true, position: 'topright' }).addTo(map);
+    window._specialLayerControl = L.control.layers(null, {}, { collapsed: true, position: 'topright' }).addTo(map);
 
     /* 史料の図面タイル専用のパネルは、上の地図タイル用コントロールとは完全に別のコントロールとして、
        その直下（右上）に追加する。地図タイル側の追加・削除で中身が再描画されて壊れることがない。 */
@@ -4235,6 +4243,8 @@ function initMap() {
     (function () {
         const tileSlot = document.getElementById('map-ui-slot-tile');
         const docSlot = document.getElementById('map-ui-slot-doc');
+        const specialSlot = document.getElementById('map-ui-slot-special');
+        if (specialSlot && window._specialLayerControl) specialSlot.appendChild(window._specialLayerControl.getContainer());
         if (tileSlot && window._eraLayerControl) tileSlot.appendChild(window._eraLayerControl.getContainer());
         if (docSlot && window._docTileControl) docSlot.appendChild(window._docTileControl.getContainer());
     })();
@@ -4244,7 +4254,7 @@ function initMap() {
        Leafletの標準的な「maxNativeZoomを超えたら直前のタイルを引き伸ばす」挙動に
        任せる、シンプルで実績のある設定に戻している。 */
     if (glMode) map.attributionControl.addAttribution('地理院タイル');   /* 背景の地理院タイルはMapLibre側が描く */
-    else L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+    else window._baseTileLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
         minZoom: 2,
         maxNativeZoom: 18,
         maxZoom: 22,
@@ -4261,6 +4271,7 @@ function initMap() {
     map.getPane('sectorPane').style.pointerEvents = 'none';
 
     map.on('overlayadd', (e) => {
+        if (isSpecialLayer(e.layer)) return;
         activeOverlays = activeOverlays.filter(l => l !== e.layer);
         activeOverlays.push(e.layer);
         if (activeOverlays.length >= 3) {
@@ -4272,6 +4283,7 @@ function initMap() {
         updateOpacityUI();
     });
     map.on('overlayremove', (e) => {
+        if (isSpecialLayer(e.layer)) return;
         activeOverlays = activeOverlays.filter(l => l !== e.layer);
         updateOpacityUI();
     });
@@ -4335,7 +4347,7 @@ function initMap() {
       maxNativeZoomを一度だけ自動補正し、以降はLeaflet標準の
       引き伸ばし表示に委ねる。 */
 function buildEraLayers() {
-    const tiled = mapData.filter(m => m.tileUrl && m.tileUrl.trim() !== '' && m.tileUrl.trim() !== '-');
+    const tiled = mapData.filter(m => !m.isSpecial && m.tileUrl && m.tileUrl.trim() !== '' && m.tileUrl.trim() !== '-');
     tiled.sort((a, b) => (a.yearContent || 0) - (b.yearContent || 0));
     eras = tiled.map(m => ({
         name: m.name, year: m.yearContent, url: m.tileUrl, id: m.id
@@ -4363,11 +4375,80 @@ function buildEraLayers() {
     eraSlider.max = Math.max(eras.length - 1, 0);
     eraSlider.value = 0;
     updateEraUI(0);
+    buildSpecialLayers();
 }
 
 /* =====================================================================
    ■14 時代スライダー機能
    ===================================================================== */
+/* =====================================================================
+   特殊地図レイヤ（年代欄が「0」の古地図）と、白地（無地の白い背景）レイヤ
+   時代スライダーには含めず、サブヘッダーの「特殊地図」ボタンから重ねて表示する
+   ===================================================================== */
+const WHITE_BASE_ID = 'special-white-base';
+let specialLayers = {};      // 特殊地図の 地図ID → タイルレイヤ
+let whiteBaseLayer = null;   // 白地レイヤ
+
+/* 地図全体を無地の白にするレイヤ（地理院タイルの代わりに白を敷く） */
+const WhiteBaseLayer = L.Layer.extend({
+    onAdd: function () {
+        this._added = true;
+        if (typeof GLMaster !== 'undefined' && GLMaster.gl) {
+            const gl = GLMaster.gl;
+            const apply = () => {
+                if (!this._added || gl.getLayer(WHITE_BASE_ID)) return;
+                gl.addLayer({ id: WHITE_BASE_ID, type: 'background', paint: { 'background-color': '#ffffff' } }, 'gsi');
+                gl.setLayoutProperty('gsi', 'visibility', 'none');
+            };
+            try { apply(); } catch (e) { gl.once('load', apply); }
+        } else {
+            if (window._baseTileLayer && map.hasLayer(window._baseTileLayer)) map.removeLayer(window._baseTileLayer);
+            map.getContainer().style.background = '#ffffff';
+        }
+        return this;
+    },
+    onRemove: function () {
+        this._added = false;
+        if (typeof GLMaster !== 'undefined' && GLMaster.gl) {
+            const gl = GLMaster.gl;
+            if (gl.getLayer(WHITE_BASE_ID)) gl.removeLayer(WHITE_BASE_ID);
+            if (gl.getLayer('gsi')) gl.setLayoutProperty('gsi', 'visibility', 'visible');
+        } else {
+            if (window._baseTileLayer && !map.hasLayer(window._baseTileLayer)) window._baseTileLayer.addTo(map);
+            map.getContainer().style.background = '';
+        }
+        return this;
+    }
+});
+
+/* 特殊地図レイヤ・白地レイヤは、時代スライダーの古地図の重ね順・透明度スライダーの対象にしない */
+function isSpecialLayer(l) {
+    return !!l && (l === whiteBaseLayer || Object.values(specialLayers).indexOf(l) !== -1);
+}
+
+function buildSpecialLayers() {
+    const control = window._specialLayerControl;
+    if (!control) return;
+    if (!whiteBaseLayer) {
+        whiteBaseLayer = new WhiteBaseLayer();
+        control.addOverlay(whiteBaseLayer, '<span>白地（背景なし）</span>');
+    }
+    const specials = mapData.filter(m => m.isSpecial && m.tileUrl && m.tileUrl.trim() !== '' && m.tileUrl.trim() !== '-');
+    specials.forEach(m => {
+        let tl;
+        try {
+            tl = createHistoricalTileLayer(m.tileUrl, { maxZoom: 22 });
+        } catch (e) {
+            console.error('特殊地図タイルレイヤの作成に失敗しました:', m.name, e);
+            return;
+        }
+        specialLayers[m.id] = tl;
+        const safeName = escapeJsAttr(m.id);
+        const labelHtml = `<span>${escapeHtml(m.name)}</span><button class="layer-detail-btn" onclick="event.preventDefault();event.stopPropagation();openMapDetailModalById('${safeName}')" title="詳細を見る"><i class="fa-solid fa-circle-info"></i></button>`;
+        control.addOverlay(tl, labelHtml);
+    });
+}
+
 function updateEraUI(index) {
     const era = eras[parseInt(index)];
     if (!era) return;
@@ -8361,6 +8442,12 @@ function initScrollAnimations() {
 /* =====================================================================
    ■35 古地図データ読込
    ===================================================================== */
+/* 年代欄（読み込み元シートの年代列）が「0」の古地図は特殊地図扱い（時代スライダーからは除外） */
+function isSpecialMapYearCell(raw) {
+    const t = String(raw || '').trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    return t === '0';
+}
+
 async function loadMapData() {
     if (!CSV_MAP_URL) {
         console.warn("古地図データのシートURLが未設定のため、古地図データの読込をスキップしました。");
@@ -8381,6 +8468,7 @@ async function loadMapData() {
             publisher: cols[6] || '－',
             eraLabel: cols[7] || '－',
             yearContent: extractYearFromEraString(cols[8]) || parseInt(cols[8]) || 0,
+            isSpecial: isSpecialMapYearCell(cols[8]),
             region: cols[9] || '－',
             scale: cols[10] || '－',
             storage: cols[11] || '－',
@@ -10416,27 +10504,39 @@ async function toggleTexture(isOff, mvId) {
     else { applyTextureToggle(mv, isOff); }
 }
 
+/* model-viewer の仕様：ベースカラーのテクスチャは baseColorTexture.setTexture() で付け外しする。
+   （setBaseColorTexture() は存在しないため、以前はここでエラーになっていた） */
+function setBaseTextureSafe(pbr, tex) {
+    const bct = pbr.baseColorTexture;
+    if (bct && typeof bct.setTexture === 'function') bct.setTexture(tex);
+    else if (typeof pbr.setBaseColorTexture === 'function') pbr.setBaseColorTexture(tex);
+}
+
 function applyTextureToggle(mv, isOff) {
     try {
         if (!mv.model || !mv.model.materials || mv.model.materials.length === 0) return;
-        mv.model.materials.forEach(m => {
+        /* 元の色・テクスチャは、材質の番号ごとに mv 側へ退避しておく（材質のオブジェクトは呼び出しごとに作り直されることがあるため） */
+        const store = mv._texStore || (mv._texStore = {});
+        mv.model.materials.forEach((m, i) => {
+            const pbr = m && m.pbrMetallicRoughness;
+            if (!pbr) return;
             if (isOff) {
-                if (!m.userData) {
-                    m.userData = {
-                        originalColorFactor: m.pbrMetallicRoughness.baseColorFactor ? [...m.pbrMetallicRoughness.baseColorFactor] : [1, 1, 1, 1],
-                        originalTexture: m.pbrMetallicRoughness.baseColorTexture ? m.pbrMetallicRoughness.baseColorTexture.texture : null
+                if (!store[i]) {
+                    const bct = pbr.baseColorTexture;
+                    store[i] = {
+                        color: pbr.baseColorFactor ? [...pbr.baseColorFactor] : [1, 1, 1, 1],
+                        tex: (bct && bct.texture) || null
                     };
                 }
-                m.pbrMetallicRoughness.setBaseColorFactor([0.7, 0.7, 0.7, 1.0]);
-                if (m.pbrMetallicRoughness.baseColorTexture) m.pbrMetallicRoughness.setBaseColorTexture(null);
-            } else {
-                if (m.userData && m.userData.originalColorFactor) {
-                    m.pbrMetallicRoughness.setBaseColorFactor(m.userData.originalColorFactor);
-                    if (m.pbrMetallicRoughness.baseColorTexture && m.userData.originalTexture) m.pbrMetallicRoughness.setBaseColorTexture(m.userData.originalTexture);
-                    else mv.src = mv.src;
-                } else { mv.src = mv.src; }
+                pbr.setBaseColorFactor([0.7, 0.7, 0.7, 1.0]);
+                setBaseTextureSafe(pbr, null);
+            } else if (store[i]) {
+                pbr.setBaseColorFactor(store[i].color);
+                if (store[i].tex) setBaseTextureSafe(pbr, store[i].tex);
             }
         });
+        /* 退避した情報が無い（元に戻せない）場合は、モデルを読み直す */
+        if (!isOff && Object.keys(store).length === 0) mv.src = mv.src;
     } catch (e) { console.error("テクスチャON/OFFエラー:", e); }
 }
 </script>
@@ -10447,7 +10547,7 @@ function applyTextureToggle(mv, isOff) {
    ===================================================================== */
 function buildImageGalleryHTML(images, altName) {
     if (!images || images.length === 0) {
-        return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#888;"><i class="fa-solid fa-image" style="font-size:3rem;"></i></div>`;
+        return `<div class="gallery-empty" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#888;"><i class="fa-solid fa-image" style="font-size:3rem;"></i></div>`;
     }
     const uid = 'gal-' + Math.random().toString(36).slice(2, 8);
     /* fullImgs等にIIIF Manifest（.../manifest.json）が混ざっていたら、拡大時に深いズームができるIIIF版で描画する */
@@ -11598,15 +11698,6 @@ async function initDocIiif(row, manifestUrl) {
     scroll.innerHTML = `
         <div class="iiif-wrap">
             <div class="iiif-osd" id="iiif-osd"></div>
-            ${iiifMarkHtml(manifestUrl, "iiif-mark-viewer")}
-            <div class="iiif-tools">
-                <button type="button" title="拡大" onclick="iiifZoomBy(1.6)"><i class="fa-solid fa-plus"></i></button>
-                <button type="button" title="縮小" onclick="iiifZoomBy(1/1.6)"><i class="fa-solid fa-minus"></i></button>
-                <button type="button" title="全体を表示" onclick="iiifGoHome()"><i class="fa-solid fa-expand"></i></button>
-                <button type="button" title="左に90°回転" onclick="iiifRotate(-90)"><i class="fa-solid fa-rotate-left"></i></button>
-                <button type="button" title="右に90°回転" onclick="iiifRotate(90)"><i class="fa-solid fa-rotate-right"></i></button>
-                <button type="button" title="全画面" onclick="iiifToggleFullscreen()"><i class="fa-solid fa-maximize"></i></button>
-            </div>
             <div class="iiif-status" id="iiif-status"><i class="fa-solid fa-spinner fa-spin"></i> 読み込み中...</div>
         </div>`;
     try {
@@ -11623,6 +11714,9 @@ async function initDocIiif(row, manifestUrl) {
         if (slider) slider.max = v.totalPages;
 
         iiifApplyManifestToModal(v, mf);
+        /* IIIFアイコンは、ビュアー内ではなく右サイドパネルの件名の右に置く */
+        const titleEl = document.querySelector('#modal-info-panel .doc-vol-title');
+        if (titleEl && !titleEl.querySelector('.iiif-mark')) titleEl.insertAdjacentHTML('beforeend', iiifMarkHtml(manifestUrl, 'iiif-mark-inline'));
         iiifApplyDirection(mf.rtl);
         iiifCreateViewer();
         iiifSetupInteractions();
@@ -12003,7 +12097,7 @@ async function iiifPrepareGallery(uid, images, altName) {
 
 function renderGalleryHTML(uid, items, altName) {
     if (!items.length) {
-        return `<div id="${uid}" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#888;"><i class="fa-solid fa-image" style="font-size:3rem;"></i></div>`;
+        return `<div id="${uid}" class="gallery-empty" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#888;"><i class="fa-solid fa-image" style="font-size:3rem;"></i></div>`;
     }
     const itemsJson = JSON.stringify(items).replace(/'/g, "&#39;");
     let html = `<div id="${uid}" class="media-loading-wrap">
@@ -12208,7 +12302,7 @@ async function initDocPdf(row) {
     const pdfUrl = (rawUrl || '').trim();
 
     if (!pdfUrl) {
-        scroll.innerHTML = `<div class="pdf-page-slot"><div class="pdf-page-placeholder"><i class="fa-solid fa-file-circle-xmark" style="font-size:2.5rem;"></i>この資料には閲覧用データ（PDFまたはIIIF）が登録されていません。</div></div>`;
+        scroll.innerHTML = `<div class="pdf-page-slot"><div class="pdf-page-placeholder gallery-empty"><i class="fa-solid fa-file-circle-xmark" style="font-size:2.5rem;"></i>この資料には閲覧用データ（PDFまたはIIIF）が登録されていません。</div></div>`;
         document.getElementById('pdf-page-counter').innerText = '－ / －';
         return;
     }
@@ -13892,17 +13986,23 @@ function measureDeactivate() {
 <script>
 /* 四方刻銘の4つの欄。長方形の高さは固定。文字が長いときは文字を小さくする。改行は縦書きの列になり、列の数だけ横へ広がる */
 function kokumeiCellsHtml(entries) {
-    const H = 260, MAX_FS = 15, MIN_FS = 5, BASE_W = 90;
+    /* 文字の入る高さ（箱の高さ260pxから上下の余白を引いた分）と、文字の大きさの上限・下限 */
+    const H_INNER = 228, MAX_FS = 15, MIN_FS = 5, BASE_W = 120, PAD = 20;
     return entries.map(([label, text]) => {
         const t = String(text || '');
         const lines = t.split(/\r\n|\r|\n/);
-        const maxLen = Math.max(0, ...lines.map(l => Array.from(l).length));
+        const lens = lines.map(l => Array.from(l).length);
+        const maxLen = Math.max(0, ...lens);
         let fs = MAX_FS;
-        if (maxLen > 0) fs = Math.floor((H - 24) / (maxLen * 1.1));
+        if (maxLen > 0) fs = Math.floor(H_INNER / (maxLen * 1.1));
         fs = Math.max(MIN_FS, Math.min(MAX_FS, fs));
+        /* 1列に入る文字数。入りきらない行は、縦書きの列を増やして折り返す（端で切らない） */
+        const perCol = Math.max(1, Math.floor(H_INNER / (fs * 1.1)));
+        const cols = Math.max(1, lens.reduce((sum, n) => sum + Math.max(1, Math.ceil(n / perCol)), 0));
         const colW = Math.ceil(fs * 1.5);
-        const wrapW = Math.max(BASE_W, lines.length * colW + 20);
-        return `<div class="kokumei-cell-wrapper" style="width:${wrapW}px"><div class="kokumei-label">${label}</div><div class="kokumei-box-3to1" style="font-size:${fs}px">${escapeHtml(t)}</div></div>`;
+        const boxW = cols * colW + PAD;
+        const wrapW = Math.max(BASE_W, boxW + 2);
+        return `<div class="kokumei-cell-wrapper" style="min-width:${wrapW}px"><div class="kokumei-label">${label}</div><div class="kokumei-box-3to1" style="font-size:${fs}px;min-width:${boxW}px">${escapeHtml(t)}</div></div>`;
     }).join('');
 }
 </script>
