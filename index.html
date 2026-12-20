@@ -527,6 +527,10 @@ body.mdp-resizing #map-detail-panel { transition: none !important; }
     display: none; position: fixed; inset: 0; background: rgba(14,9,5,0.92); backdrop-filter: blur(6px); z-index: 10000;
     align-items: center; justify-content: center; padding: 24px;
 }
+/* 3Dデータのリンクが無い石造物：ビューアーの枠を出さず、情報欄を広げる */
+#modal-body:has(> .modal-image-section.no-media) > .modal-image-section { display: none; }
+#modal-body:has(> .modal-image-section.no-media) > .info-section-wrapper { width: 100% !important; min-width: 0 !important; max-width: 920px; margin: 0 auto; }
+#modal-body:has(> .modal-image-section.no-media) .modal-pane-toggle { display: none; }
 /* 画像・閲覧データのリンクがない資料は、画像の枠を出さず情報欄を広げる */
 #modal-body:has(.modal-image-section .gallery-empty) > .modal-image-section,
 .doc-modal-layout:has(.doc-pdf-section .gallery-empty) > .doc-pdf-section { display: none; }
@@ -635,6 +639,10 @@ body.mdp-resizing #map-detail-panel { transition: none !important; }
 /* ===== 関連データ（古い順リスト） ===== */
 .rel-sub { font-family: var(--font-sans); font-size: 0.7rem; letter-spacing: 0.1em; color: #8a7a6a; font-weight: normal; }
 .rel-list { display: flex; flex-direction: column; gap: 8px; }
+.bldg-media-toggle { position: absolute; right: 10px; bottom: 10px; z-index: 5; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.7); background: rgba(40,30,20,0.75); color: #fff; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.info-lead { margin: 4px 0 18px; padding: 14px 16px; background: rgba(168,135,76,0.12); border-left: 4px solid var(--accent-gold, #a8874c); border-radius: 4px; }
+.info-lead-label { font-size: 0.74rem; letter-spacing: 0.12em; font-weight: 700; color: #8d7a63; margin-bottom: 6px; }
+.info-lead-text { font-size: 1.08rem; line-height: 1.9; color: #2a2622; white-space: pre-line; overflow-wrap: anywhere; }
 .contain-tags:empty { display: none; }
 .contain-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .contain-tag { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(168,135,76,0.55); background: rgba(168,135,76,0.12); color: #4a3b28; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
@@ -1146,6 +1154,9 @@ label.doc-tile-leaf span { flex: 1; overflow: hidden; text-overflow: ellipsis; w
     transition: var(--transition);
 }
 .iiif-tools button:hover { background: var(--accent-gold); color: #1b110b; }
+.iiif-tools.iiif-tools-bottom { top: auto; left: auto; right: 8px; bottom: 8px; flex-direction: row; gap: 4px; opacity: 0.55; transition: opacity 0.2s; }
+.iiif-tools.iiif-tools-bottom:hover, .iiif-tools.iiif-tools-bottom:focus-within { opacity: 1; }
+.iiif-tools.iiif-tools-bottom button { width: 28px; height: 28px; font-size: 0.75rem; }
 .iiif-status {
     position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
     gap: 8px; color: #b6a88e; font-family: var(--font-sans); font-size: 0.85rem; background: rgba(30,22,16,0.6); pointer-events: none;
@@ -4910,9 +4921,10 @@ function openPhotoDetailPanel(p, angle, color) {
         </div>
         <span class="info-badge" style="background:${TYPE_COLORS.photo};">古写真</span>
         <h2>${escapeHtml(p.title)}</h2>
+        ${infoLeadHtml(escapeHtml(p.explanation) || '（説明なし）')}
         <dl class="meta-info-list">
             <dt>整理番号</dt><dd>${escapeHtml(p.refNum) || '－'}</dd>
-            <dt>説明</dt><dd>${escapeHtml(p.explanation) || '（説明なし）'}</dd>
+            
             <dt>字地名</dt><dd>${escapeHtml(p.desc) || '－'}</dd>
             <dt>年代</dt><dd>${escapeHtml(p.era) || '－'}</dd>
             <dt>撮影年</dt><dd>${p.year ? escapeHtml(p.year) + '年' : '不明'}</dd>
@@ -5521,10 +5533,12 @@ function buildSpatialHierarchy(dataArray) {
         if (it.unionGeom && it.bb && pc.bb && (it.bb[2] < pc.bb[0] || it.bb[0] > pc.bb[2] || it.bb[3] < pc.bb[1] || it.bb[1] > pc.bb[3])) return false;
         try {
             if (it.unionGeom) {
-                return turf.booleanWithin(it.unionGeom, pc.unionGeom) || turf.booleanOverlap(it.unionGeom, pc.unionGeom);
+                /* 完全に包括される場合だけを親子とする（重なり・隣接・接しているだけのものは含めない） */
+                return turf.booleanWithin(it.unionGeom, pc.unionGeom);
             }
             if (it.row.coords && it.row.coords[0]) {
-                return turf.booleanPointInPolygon(turf.point([it.row.coords[1], it.row.coords[0]]), pc.unionGeom);
+                /* ピンは、ポリゴンの内側にある場合だけ（境界線上は含めない） */
+                return turf.booleanPointInPolygon(turf.point([it.row.coords[1], it.row.coords[0]]), pc.unionGeom, { ignoreBoundary: true });
             }
         } catch (e) {}
         return false;
@@ -8509,13 +8523,17 @@ async function loadBuildingData() {
                 yearLoss: cols[5] || '',
                 status: cols[6] || '',
                 builder: cols[7] || '',
+                coordsRaw: coordStr.trim(),
                 coords: (coordParts[0] && coordParts[1]) ? [coordParts[0], coordParts[1]] : [0, 0],
                 chibanKey: cols[9] || '',
-                owner: cols[10] || '',
-                heritage: cols[11] || '',
-                condition: cols[12] || '',
-                has3d: cols[13] || '',
-                info: cols[14] || ''
+                info: cols[10] || '',
+                owner: cols[11] || '',
+                heritage: cols[12] || '',
+                condition: cols[13] || '',
+                material: cols[14] || '',
+                /* Q列「３Ｄデータリンク」（.glb のURL）。「-」や空欄は無しとして扱う */
+                glb: ((cols[16] || '').trim() === '-' ? '' : (cols[16] || '').trim()),
+                has3d: ((cols[16] || '').trim() === '-' ? '' : (cols[16] || '').trim())
             };
         });
         ensureUniqueIds(buildingData);
@@ -9122,6 +9140,7 @@ function updateMapDetailTabContent() {
     const hasEra = eras.some(e => String(e.id) === String(m.id));
     body.innerHTML = `
         <h3>${escapeHtml(m.name)}</h3>
+        ${infoLeadHtml(escapeHtml(m.desc) || '（説明なし）')}
         <dl class="meta-info-list">
             <dt>整理番号</dt><dd>${escapeHtml(m.id) || '－'}</dd>
             <dt>制作者</dt><dd>${escapeHtml(m.creator) || '－'}</dd>
@@ -9133,7 +9152,7 @@ function updateMapDetailTabContent() {
             <dt>所蔵</dt><dd>${escapeHtml(m.storage) || '－'}</dd>
             <dt>権利状態</dt><dd>${escapeHtml(m.rights) || '－'}</dd>
             <dt>形態</dt><dd>${escapeHtml(m.form) || '－'}</dd>
-            <dt>説明</dt><dd>${escapeHtml(m.desc) || '（説明なし）'}</dd>
+            
         </dl>
         ${hasEra ? `<button class="map-focus-btn" onclick="focusOnEraMap('${escapeJsAttr(m.id)}')"><i class="fa-solid fa-location-dot"></i> 地図上で確認</button>` : ''}
         ${relatedAssetsBlockHTML()}`;
@@ -9813,6 +9832,7 @@ function updateBookDetailTabContent() {
         : '';
     body.innerHTML = `
         <h3>${escapeHtml(b.title)}</h3>
+        ${infoLeadHtml(mfFieldHtml(b.desc, 'desc', '（説明なし）'))}
         <dl class="meta-info-list">
             <dt>整理番号</dt><dd>${escapeHtml(b.id)}</dd>
             <dt>カナ読み</dt><dd>${escapeHtml(b.titleKana) || '－'}</dd>
@@ -9821,7 +9841,7 @@ function updateBookDetailTabContent() {
             <dt>出版年（西暦）</dt><dd>${mfFieldHtml(b.yearWest, 'yearWest', '不明', b.yearJpn)}</dd>
             <dt>出版年（和暦）</dt><dd>${mfFieldHtml(b.yearJpn, 'yearJpn', '－', b.yearWest)}</dd>
             <dt>全ページ数</dt><dd>${mfFieldHtml(b.totalPages, 'totalPages')}</dd>
-            <dt>説明・概要</dt><dd>${mfFieldHtml(b.desc, 'desc', '（説明なし）')}</dd>
+            
             <dt>所蔵</dt><dd>${mfFieldHtml(b.storage, 'storage')}</dd>
             <dt>所蔵機関の整理番号</dt><dd>${mfFieldHtml(b.callNum, 'callNum')}</dd>
             <dt>形態</dt><dd>${mfFieldHtml(b.form, 'form')}</dd>
@@ -10282,6 +10302,12 @@ function relFill(containerId, itemsProvider) {
     });
 }
 
+/* 詳細モーダル・サイドパネル共通：タイトルの直下に、解説を大きく強調して出す */
+function infoLeadHtml(innerHtml) {
+    const body = (innerHtml && String(innerHtml).trim()) ? innerHtml : '（説明なし）';
+    return `<div class="info-lead"><div class="info-lead-label"><i class="fa-solid fa-quote-left"></i> 解説</div><div class="info-lead-text">${body}</div></div>`;
+}
+
 /* ピン（座標を持つデータ）が、別のデータのポリゴン（地番キー）に包括されているか調べる。
    包括しているポリゴンデータの一覧を返す（古写真は扇の判定なので対象外） */
 async function relContainingPolygons(record, type) {
@@ -10314,13 +10340,13 @@ async function relContainingPolygons(record, type) {
 }
 
 /* 「名称＋内」のタグを、モーダル上部に埋める（クリックでそのポリゴンデータを開く） */
-function containTagsFill(record, type) {
-    const el = document.getElementById('modal-contain-tags');
+function containTagsFill(record, type, elId = 'modal-contain-tags') {
+    const el = document.getElementById(elId);
     if (!el) return;
     const token = String(++_relSeq);
     el.dataset.relToken = token;
     relContainingPolygons(record, type).then(list => {
-        const el2 = document.getElementById('modal-contain-tags');
+        const el2 = document.getElementById(elId);
         if (!el2 || el2.dataset.relToken !== token) return;
         const seen = new Set();
         el2.innerHTML = list.filter(o => {
@@ -10411,9 +10437,10 @@ function openDetail(id) {
             <div class="modal-pane-toggle" onclick="toggleModalPanel()"><i class="fa-solid fa-chevron-right" id="modal-pane-toggle-icon"></i></div>
             <div class="modal-info-section" id="modal-info-panel">
                 <h2>${escapeHtml(p.title)}</h2>
+        ${infoLeadHtml(escapeHtml(p.explanation) || '（説明なし）')}
                 <dl class="meta-info-list">
                     <dt>整理番号</dt><dd>${escapeHtml(p.refNum) || '－'}</dd>
-                    <dt>説明</dt><dd>${escapeHtml(p.explanation) || '（説明なし）'}</dd>
+                    
                     <dt>字地名</dt><dd>${escapeHtml(p.desc) || '－'}</dd>
                     <dt>年代</dt><dd>${escapeHtml(p.era) || '－'}</dd>
                     <dt>撮影年</dt><dd>${p.year ? escapeHtml(p.year) + '年' : '不明'}</dd>
@@ -10501,7 +10528,7 @@ function open3DDetail(id) {
             </div>
             <button class="mv-overlay-btn" style="position:absolute; bottom:12px; right:12px; z-index:10;" onclick="toggleModelViewerFullscreen()" title="全画面表示"><i class="fa-solid fa-expand"></i></button>
            </model-viewer>`
-        : `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#888;"><i class="fa-solid fa-cube" style="font-size:4rem;margin-bottom:14px;"></i><span>3Dモデル準備中</span></div>`;
+        : '';   /* 3Dデータのリンクが無い時は、ビューアーの枠ごと出さない */
 
     /* サムネ画像（右メタデータ欄の最上部・複数ある場合はカルーセル） */
     const thumbGalleryHTML = (m.thumbnails && m.thumbnails.length > 0)
@@ -10516,13 +10543,14 @@ function open3DDetail(id) {
         </div>`;
 
     document.getElementById('modal-body').innerHTML = `
-        <div class="modal-image-section">${viewerHTML}</div>
+        <div class="modal-image-section${hasGlb ? '' : ' no-media'}">${viewerHTML}</div>
         <div class="info-section-wrapper" id="modal-info-wrapper">
             <div class="modal-pane-toggle" onclick="toggleModalPanel()"><i class="fa-solid fa-chevron-right" id="modal-pane-toggle-icon"></i></div>
             <div class="modal-info-section" id="modal-info-panel">
                 <h2>${escapeHtml(m.name)}</h2>
                 ${thumbGalleryHTML}
                 ${kokumeiHTML}
+        ${infoLeadHtml(escapeHtml(m.info))}
                 <dl class="meta-info-list">
                     <dt>整理番号</dt><dd>${escapeHtml(m.id)}</dd>
                     <dt>分類</dt><dd>${escapeHtml(m.category)}</dd>
@@ -10535,7 +10563,7 @@ function open3DDetail(id) {
                     <dt>基本刻銘</dt><dd>${escapeHtml(m.kokumeiBase) || '（記載なし）'}</dd>
                     <dt>現在座標</dt><dd>${escapeHtml(m.coordsRaw) || '－'}</dd>
                     <dt>移転前座標</dt><dd>${escapeHtml(m.originRaw) || '－'}</dd>
-                    <dt>歴史解説</dt><dd>${escapeHtml(m.info)}</dd>
+                    
                 </dl>
                 <div class="modal-map-container" id="modal-inline-map"></div>
                 <button class="map-focus-btn" onclick='focusOn3DMap([${m.coords[0]}, ${m.coords[1]}], ${m.originLatlng ? JSON.stringify(m.originLatlng) : 'null'}, ${JSON.stringify(m.name)})'><i class="fa-solid fa-location-dot"></i> メイン地図で追跡表示</button>
@@ -10701,6 +10729,7 @@ function openNatureDetailModal(row) {
             <div class="modal-info-section" id="modal-info-panel">
                 <span class="info-badge" style="background:${TYPE_COLORS.nature};">自然系</span>
                 <h2>${escapeHtml(row.name)}</h2>
+        ${infoLeadHtml(escapeHtml(row.info) || '（説明なし）')}
                 <dl class="meta-info-list">
                     <dt>整理番号</dt><dd>${escapeHtml(row.id)}</dd>
                     <dt>種別</dt><dd>${escapeHtml(row.type) || '－'}</dd>
@@ -10708,7 +10737,7 @@ function openNatureDetailModal(row) {
                     <dt>消失年</dt><dd>${escapeHtml(row.yearEnd) || '－'}</dd>
                     <dt>現存状況</dt><dd>${escapeHtml(row.status) || '－'}</dd>
                     <dt>状態</dt><dd>${escapeHtml(row.condition) || '－'}</dd>
-                    <dt>解説</dt><dd>${escapeHtml(row.info) || '（説明なし）'}</dd>
+                    
                     <dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>
                 </dl>
                 <div class="modal-map-container" id="modal-inline-map"></div>
@@ -10733,6 +10762,7 @@ function openOldRoadDetailModal(row) {
             <div class="modal-info-section" id="modal-info-panel">
                 <span class="info-badge" style="background:${TYPE_COLORS.oldroad};">古道</span>
                 <h2>${escapeHtml(row.name)}</h2>
+        ${infoLeadHtml(escapeHtml(row.info) || '（説明なし）')}
                 <dl class="meta-info-list">
                     <dt>整理番号</dt><dd>${escapeHtml(row.id)}</dd>
                     <dt>種別</dt><dd>${escapeHtml(row.type) || '－'}</dd>
@@ -10741,7 +10771,7 @@ function openOldRoadDetailModal(row) {
                     <dt>現存状況</dt><dd>${escapeHtml(row.status) || '－'}</dd>
                     <dt>状態</dt><dd>${escapeHtml(row.condition) || '－'}</dd>
                     <dt>造成者</dt><dd>${escapeHtml(row.builder) || '－'}</dd>
-                    <dt>解説</dt><dd>${escapeHtml(row.info) || '（説明なし）'}</dd>
+                    
                     <dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>
                 </dl>
                 <div class="modal-map-container" id="modal-inline-map"></div>
@@ -10757,27 +10787,52 @@ function openOldRoadDetailModal(row) {
 /* =====================================================================
    歴史的建造物詳細モーダル
    ===================================================================== */
+/* 歴史的建造物の表示枠：3Dデータ（glb）があれば3Dビュアー、写真もあれば切り替えボタンで行き来する */
+function buildingMediaHtml(row) {
+    const images = row.images || [];
+    const glb = row.glb || '';
+    if (!glb) return buildImageGalleryHTML(images, row.name);
+    const viewer = `<model-viewer src="${escapeHtml(glb)}" camera-controls auto-rotate shadow-intensity="1" style="width:100%;height:100%;background:#1a1a1a;" alt="${escapeHtml(row.name)}"></model-viewer>`;
+    if (images.length === 0) return `<div class="bldg-media" style="width:100%;height:100%;position:relative;">${viewer}</div>`;
+    return `<div class="bldg-media" style="width:100%;height:100%;position:relative;">
+        <div class="bldg-media-3d" style="width:100%;height:100%;">${viewer}</div>
+        <div class="bldg-media-img" style="display:none;width:100%;height:100%;">${buildImageGalleryHTML(images, row.name)}</div>
+        <button class="bldg-media-toggle" onclick="toggleBuildingMedia(this)"><i class="fa-solid fa-images"></i> 写真を見る</button>
+    </div>`;
+}
+window.toggleBuildingMedia = function (btn) {
+    const wrap = btn.closest('.bldg-media');
+    const v = wrap.querySelector('.bldg-media-3d'), g = wrap.querySelector('.bldg-media-img');
+    const showImg = g.style.display === 'none';
+    g.style.display = showImg ? '' : 'none';
+    v.style.display = showImg ? 'none' : '';
+    btn.innerHTML = showImg ? '<i class="fa-solid fa-cube"></i> 3Dを見る' : '<i class="fa-solid fa-images"></i> 写真を見る';
+};
+
 function openBuildingDetailModal(row) {
     const style = getBuildingStyle(row);
     document.getElementById('modal-body').innerHTML = `
-        <div class="modal-image-section">${buildImageGalleryHTML(row.images, row.name)}</div>
+        <div class="modal-image-section">${buildingMediaHtml(row)}</div>
         <div class="info-section-wrapper" id="modal-info-wrapper">
             <div class="modal-pane-toggle" onclick="toggleModalPanel()"><i class="fa-solid fa-chevron-right" id="modal-pane-toggle-icon"></i></div>
             <div class="modal-info-section" id="modal-info-panel">
                 <span class="info-badge" style="background:${TYPE_COLORS.building};">歴史的建造物</span>
                 <h2>${escapeHtml(row.name)}</h2>
+        ${infoLeadHtml(escapeHtml(row.info) || '（説明なし）')}
                 <dl class="meta-info-list">
                     <dt>整理番号</dt><dd>${escapeHtml(row.id)}</dd>
                     <dt>種別</dt><dd>${escapeHtml(row.type) || '－'}</dd>
-                    <dt>建造年</dt><dd>${escapeHtml(row.yearBuild) || '不明'}</dd>
+                    <dt>竣工・創建年</dt><dd>${escapeHtml(row.yearBuild) || '不明'}</dd>
                     <dt>消失年</dt><dd>${escapeHtml(row.yearLoss) || '－'}</dd>
                     <dt>現存状況</dt><dd>${escapeHtml(row.status) || '－'}</dd>
-                    <dt>建築者</dt><dd>${escapeHtml(row.builder) || '－'}</dd>
+                    <dt>設計・施工者</dt><dd>${escapeHtml(row.builder) || '－'}</dd>
+                    <dt>座標</dt><dd>${escapeHtml(row.coordsRaw) || '－'}</dd>
+                    <dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>
+                    
                     <dt>所有者</dt><dd>${escapeHtml(row.owner) || '－'}</dd>
                     <dt>文化財指定</dt><dd>${escapeHtml(row.heritage) || '－'}</dd>
                     <dt>状態</dt><dd>${escapeHtml(row.condition) || '－'}</dd>
-                    <dt>解説</dt><dd>${escapeHtml(row.info) || '（説明なし）'}</dd>
-                    <dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>
+                    <dt>材質</dt><dd>${escapeHtml(row.material) || '－'}</dd>
                 </dl>
                 <div class="modal-map-container" id="modal-inline-map"></div>
                 <button class="map-focus-btn" onclick="focusDataOnMapWithPanel('building', '${escapeJsAttr(row.id)}')"><i class="fa-solid fa-location-dot"></i> 地図上で確認</button>
@@ -10811,6 +10866,11 @@ function focusChibanTypeOnMap(chibanKey, color) {
    画面左（スマホ下部）のモードレスパネルにデータ詳細を表示する。
    ===================================================================== */
 function openDataDetailPanel(row, type, isOrigin) {
+    /* 「さらに詳しく」の家族は、地番ポリゴンの形が揃ってから表示する */
+    if (MINI_FAMILY_TYPES.includes(type) && chibanStore && _familyGeomReady[type] !== chibanStore) {
+        ensureFamilyTreeReady(type).then(() => openDataDetailPanel(row, type, isOrigin));
+        return;
+    }
     if (!isOldVisible(type, row.id)) clearOldVisible();
     /* この行が親子階層に属している場合は、家族（ルート祖先とその全子孫）をまとめて画面に収める */
     const tree = window._spotHierarchyTrees[type];
@@ -10833,7 +10893,7 @@ function openDataDetailPanel(row, type, isOrigin) {
                     <button class="mv-overlay-btn" style="position:absolute; bottom:10px; right:10px; width:32px;height:32px;font-size:0.85rem; z-index:10;" onclick="toggleModelViewerFullscreen('mv-logic-panel')" title="全画面表示"><i class="fa-solid fa-expand"></i></button>
                 </model-viewer>
               </div>`
-            : `<div class="mdp-media" style="display:flex;align-items:center;justify-content:center;color:#888;"><i class="fa-solid fa-cube" style="font-size:2.5rem;"></i></div>`;
+            : '';   /* 3Dデータが無い時は枠を出さない */
         if (row.thumbnails && row.thumbnails.length > 0) {
             thumbGalleryHtml = `<div style="width:100%;height:160px;margin:14px 0;border-radius:6px;overflow:hidden;border:1px solid var(--accent-light);">${buildImageGalleryHTML(row.thumbnails, row.name)}</div>`;
         }
@@ -10845,6 +10905,8 @@ function openDataDetailPanel(row, type, isOrigin) {
         mediaHtml = images.length > 0
             ? `<div class="mdp-media">${buildImageGalleryHTML(images, row.book ? row.book.title : row.title)}</div>`
             : '';   /* 画像・閲覧データが無い時は枠を出さない */
+    } else if (type === 'building' && row.glb) {
+        mediaHtml = `<div class="mdp-media" style="height:240px;position:relative;">${buildingMediaHtml(row)}</div>`;
     } else {
         const images = (row.images && row.images.length) ? row.images : (row.thumbnail ? [row.thumbnail] : []);
         mediaHtml = images.length > 0
@@ -10857,19 +10919,21 @@ function openDataDetailPanel(row, type, isOrigin) {
         metaRows = `<dt>整理番号</dt><dd>${escapeHtml(row.id)}</dd><dt>種別</dt><dd>${escapeHtml(row.type) || '－'}</dd>
             <dt>発生年</dt><dd>${escapeHtml(row.yearStart) || '不明'}</dd><dt>消失年</dt><dd>${escapeHtml(row.yearEnd) || '－'}</dd>
             <dt>現存状況</dt><dd>${escapeHtml(row.status) || '－'}</dd><dt>状態</dt><dd>${escapeHtml(row.condition) || '－'}</dd>
-            <dt>解説</dt><dd>${escapeHtml(row.info) || '（説明なし）'}</dd><dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>`;
+            <dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>`;
     } else if (type === 'oldroad') {
         metaRows = `<dt>整理番号</dt><dd>${escapeHtml(row.id)}</dd><dt>種別</dt><dd>${escapeHtml(row.type) || '－'}</dd>
             <dt>造成年代</dt><dd>${escapeHtml(row.yearBuild) || '不明'}</dd><dt>消失年代</dt><dd>${escapeHtml(row.yearLoss) || '－'}</dd>
             <dt>現存状況</dt><dd>${escapeHtml(row.status) || '－'}</dd><dt>状態</dt><dd>${escapeHtml(row.condition) || '－'}</dd>
-            <dt>造成者</dt><dd>${escapeHtml(row.builder) || '－'}</dd><dt>解説</dt><dd>${escapeHtml(row.info) || '（説明なし）'}</dd>
+            <dt>造成者</dt><dd>${escapeHtml(row.builder) || '－'}</dd>
             <dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>`;
     } else if (type === 'building') {
         metaRows = `<dt>整理番号</dt><dd>${escapeHtml(row.id)}</dd><dt>種別</dt><dd>${escapeHtml(row.type) || '－'}</dd>
-            <dt>建造年</dt><dd>${escapeHtml(row.yearBuild) || '不明'}</dd><dt>消失年</dt><dd>${escapeHtml(row.yearLoss) || '－'}</dd>
-            <dt>現存状況</dt><dd>${escapeHtml(row.status) || '－'}</dd><dt>建築者</dt><dd>${escapeHtml(row.builder) || '－'}</dd>
+            <dt>竣工・創建年</dt><dd>${escapeHtml(row.yearBuild) || '不明'}</dd><dt>消失年</dt><dd>${escapeHtml(row.yearLoss) || '－'}</dd>
+            <dt>現存状況</dt><dd>${escapeHtml(row.status) || '－'}</dd><dt>設計・施工者</dt><dd>${escapeHtml(row.builder) || '－'}</dd>
+            <dt>座標</dt><dd>${escapeHtml(row.coordsRaw) || '－'}</dd><dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>
+            
             <dt>所有者</dt><dd>${escapeHtml(row.owner) || '－'}</dd><dt>文化財指定</dt><dd>${escapeHtml(row.heritage) || '－'}</dd>
-            <dt>状態</dt><dd>${escapeHtml(row.condition) || '－'}</dd><dt>解説</dt><dd>${escapeHtml(row.info) || '（説明なし）'}</dd>
+            <dt>状態</dt><dd>${escapeHtml(row.condition) || '－'}</dd><dt>材質</dt><dd>${escapeHtml(row.material) || '－'}</dd>
             <dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>`;
     } else if (type === 'book') {
         const bk = row.book || {};
@@ -10877,7 +10941,7 @@ function openDataDetailPanel(row, type, isOrigin) {
         metaRows = `<dt>書名</dt><dd>${escapeHtml(bk.title) || '－'}</dd><dt>目次項目</dt><dd>${escapeHtml(row.entryLabel) || '－'}</dd>
             <dt>コマ</dt><dd>${komaText}</dd><dt>著者・作成者</dt><dd>${escapeHtml(bk.creator) || '－'}</dd>
             <dt>出版・発行</dt><dd>${escapeHtml(bk.publisher) || '－'}</dd><dt>出版年（西暦）</dt><dd>${escapeHtml(bk.yearWest) || '不明'}</dd>
-            <dt>所蔵</dt><dd>${escapeHtml(bk.storage) || '－'}</dd><dt>説明・概要</dt><dd>${escapeHtml(bk.desc) || '（説明なし）'}</dd>
+            <dt>所蔵</dt><dd>${escapeHtml(bk.storage) || '－'}</dd>
             <dt>地番キー</dt><dd>${escapeHtml(row.chibanKey) || '－'}</dd>`;
     } else if (type === 'td') {
         metaRows = `<dt>整理番号</dt><dd>${escapeHtml(row.id)}</dd><dt>分類</dt><dd>${escapeHtml(row.category)}</dd>
@@ -10886,7 +10950,7 @@ function openDataDetailPanel(row, type, isOrigin) {
             <dt>状態</dt><dd>${escapeHtml(row.conditionDetail)}</dd><dt>建立年</dt><dd>${escapeHtml(row.builtYear) || '不明'}</dd>
             <dt>基本刻銘</dt><dd>${escapeHtml(row.kokumeiBase) || '（記載なし）'}</dd>
             <dt>現在座標</dt><dd>${escapeHtml(row.coordsRaw) || '－'}</dd><dt>移転前座標</dt><dd>${escapeHtml(row.originRaw) || '－'}</dd>
-            <dt>歴史解説</dt><dd>${escapeHtml(row.info)}</dd>`;
+            `;
     }
 
     let familyHtml = '';
@@ -10903,19 +10967,23 @@ function openDataDetailPanel(row, type, isOrigin) {
     }
 
     const displayName = isOrigin ? `${escapeHtml(row.name)}（移転前）` : escapeHtml(row.name || row.entryLabel || row.title);
+    const leadHtml = infoLeadHtml(type === 'book' ? escapeHtml((row.book && row.book.desc) || '') : escapeHtml(row.info || ''));
     const panelHtml = `
         ${mediaHtml}
         ${thumbGalleryHtml}
         ${kokumeiHtml}
         <span class="info-badge" style="background:${badgeColor};">${escapeHtml(badgeLabel)}</span>
         <h2>${displayName}</h2>
+        ${leadHtml}
         <dl class="meta-info-list">${metaRows}</dl>
         <button class="mdp-db-btn" onclick="openDataDetailModalFromPanel('${escapeJsAttr(type)}', '${escapeJsAttr(String(row.id))}')"><i class="fa-solid fa-database"></i> データベースで確認</button>
         ${familyHtml}
+        <div id="panel-contain-tags" class="contain-tags"></div>
         ${relatedBlockHtml('panel-related-body')}
     `;
     openMapDetailPanel(panelHtml, { keepOld: true });
     relFill('panel-related-body', () => relatedForRecord(row, type));
+    containTagsFill(row, type, 'panel-contain-tags');
 }
 
 function openDataDetailModalFromPanel(type, id) {
@@ -11780,6 +11848,11 @@ async function initDocIiif(row, manifestUrl) {
     scroll.innerHTML = `
         <div class="iiif-wrap">
             <div class="iiif-osd" id="iiif-osd"></div>
+            <div class="iiif-tools iiif-tools-bottom">
+                <button type="button" title="左に90°回転" onclick="iiifRotate(-90)"><i class="fa-solid fa-rotate-left"></i></button>
+                <button type="button" title="右に90°回転" onclick="iiifRotate(90)"><i class="fa-solid fa-rotate-right"></i></button>
+                <button type="button" title="全画面" onclick="iiifToggleFullscreen()"><i class="fa-solid fa-maximize"></i></button>
+            </div>
             <div class="iiif-status" id="iiif-status"><i class="fa-solid fa-spinner fa-spin"></i> 読み込み中...</div>
         </div>`;
     try {
@@ -12275,13 +12348,14 @@ function openDocDetailPanel(row) {
         <div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(row.main)} ／ ${escapeHtml(row.mid)}</div>
         <h2 style="font-size:1.15rem;">${escapeHtml(row.sub)}</h2>
         <h3 style="font-size:0.95rem;color:var(--primary-brown);margin:6px 0 12px;">${escapeHtml(row.subject)}</h3>
+        ${infoLeadHtml(escapeHtml(row.desc) || '（説明なし）')}
         <dl class="meta-info-list">
             <dt>整理番号</dt><dd>${escapeHtml(row.id)}</dd>
             <dt>作成者・差出人</dt><dd>${escapeHtml(row.creator) || '－'}</dd>
             <dt>宛先人</dt><dd>${escapeHtml(row.recipient) || '－'}</dd>
             <dt>作成年（西暦）</dt><dd>${escapeHtml(row.yearWest) || '不明'}</dd>
             <dt>作成年（和暦）</dt><dd>${escapeHtml(row.yearJpn) || '－'}</dd>
-            <dt>内容・概要</dt><dd>${escapeHtml(row.desc) || '（説明なし）'}</dd>
+            
             <dt>場所・地名</dt><dd>${escapeHtml(row.pos) || '－'}</dd>
             <dt>所蔵</dt><dd>${escapeHtml(row.storage) || '－'}</dd>
             <dt>請求記号</dt><dd>${escapeHtml(row.callNum) || '－'}</dd>
@@ -12690,6 +12764,7 @@ function updateDocDetailTabContent() {
 
     body.innerHTML = `
         <h3>${escapeHtml(owning.subject)}</h3>
+        ${infoLeadHtml(mfFieldHtml(owning.desc, 'desc', '（説明なし）'))}
         <dl class="meta-info-list">
             <dt>整理番号</dt><dd>${escapeHtml(owning.id)}</dd>
             <dt>分類コード</dt><dd>${escapeHtml(owning.catCode) || '－'}</dd>
@@ -12701,7 +12776,7 @@ function updateDocDetailTabContent() {
             <dt>宛先人</dt><dd>${escapeHtml(owning.recipient) || '－'}</dd>
             <dt>作成年（西暦）</dt><dd>${mfFieldHtml(owning.yearWest, 'yearWest', '不明', owning.yearJpn)}</dd>
             <dt>作成年（和暦）</dt><dd>${mfFieldHtml(owning.yearJpn, 'yearJpn', '－', owning.yearWest)}</dd>
-            <dt>内容・概要</dt><dd>${mfFieldHtml(owning.desc, 'desc', '（説明なし）')}</dd>
+            
             <dt>所蔵</dt><dd>${mfFieldHtml(owning.storage, 'storage')}</dd>
             <dt>場所・地名</dt><dd>${escapeHtml(owning.pos) || '－'}</dd>
             <dt>請求記号</dt><dd>${mfFieldHtml(owning.callNum, 'callNum')}</dd>
